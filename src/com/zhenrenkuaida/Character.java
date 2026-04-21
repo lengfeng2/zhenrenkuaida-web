@@ -403,10 +403,11 @@ public class Character {
     
     private void drawSpecialEffect(Graphics2D g2d) {
         float alpha = 0.3f + (float) Math.sin(actionFrame * 0.3) * 0.2f;
-        g2d.setColor(new Color(255, 100, 0, alpha));
+        int alphaInt = (int) (alpha * 255);
+        g2d.setColor(new Color(255, 100, 0, alphaInt));
         g2d.fillOval(-20, -20, 100, 140);
         
-        g2d.setColor(new Color(255, 200, 0, alpha));
+        g2d.setColor(new Color(255, 200, 0, alphaInt));
         g2d.fillOval(-10, -10, 80, 120);
         
         g2d.setColor(Color.YELLOW);

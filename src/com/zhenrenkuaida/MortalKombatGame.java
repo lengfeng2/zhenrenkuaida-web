@@ -31,6 +31,9 @@ public class MortalKombatGame extends JFrame {
         setSize(originalSize);
         setLocationRelativeTo(null);
         
+        keyInputManager.setGame(this);
+        keyInputManager.setGamePanel(gamePanel);
+        
         addKeyListener(keyInputManager);
         setFocusable(true);
         setFocusTraversalKeysEnabled(false);
@@ -61,23 +64,34 @@ public class MortalKombatGame extends JFrame {
     public void toggleFullScreen() {
         GraphicsDevice gd = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice();
         
+        if (!gd.isFullScreenSupported()) {
+            return;
+        }
+        
+        originalSize = getSize();
+        originalLocation = getLocation();
+        
+        dispose();
+        
         if (isFullScreen) {
-            gd.setFullScreenWindow(null);
-            setSize(originalSize);
-            setLocation(originalLocation);
             setUndecorated(false);
             isFullScreen = false;
         } else {
-            originalSize = getSize();
-            originalLocation = getLocation();
-            
-            dispose();
             setUndecorated(true);
-            setVisible(true);
-            gd.setFullScreenWindow(this);
             isFullScreen = true;
         }
         
+        setVisible(true);
+        
+        if (isFullScreen) {
+            gd.setFullScreenWindow(this);
+        } else {
+            gd.setFullScreenWindow(null);
+            setSize(originalSize);
+            setLocation(originalLocation);
+        }
+        
+        requestFocus();
         revalidate();
         repaint();
     }

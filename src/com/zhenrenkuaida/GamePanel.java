@@ -296,5 +296,18 @@ public class GamePanel extends JPanel implements ActionListener {
     
     public void resetGameAction() {
         resetGame();
+        if (roundTimerTimer != null) {
+            roundTimerTimer.stop();
+        }
+        roundTimer = 99;
+        roundTimerTimer = new Timer(1000, e -> {
+            if (!gamePaused && gameRunning && winner == null) {
+                roundTimer--;
+                if (roundTimer <= 0) {
+                    determineWinnerByTime();
+                }
+            }
+        });
+        roundTimerTimer.start();
     }
 }
