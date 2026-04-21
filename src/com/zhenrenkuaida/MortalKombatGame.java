@@ -2,27 +2,36 @@ package com.zhenrenkuaida;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 public class MortalKombatGame extends JFrame {
     private GamePanel gamePanel;
     private boolean isFullScreen = false;
     private Dimension originalSize;
     private Point originalLocation;
-    private KeyInputManager keyInputManager;
     
     private Map<Integer, String> player1KeyMap;
     private Map<Integer, String> player2KeyMap;
+    private Set<Integer> pressedKeys;
+    
+    private GraphicsDevice graphicsDevice;
+    private boolean showStartScreen = true;
     
     public MortalKombatGame() {
         setTitle("真人快打 - Mortal Kombat");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setResizable(false);
         
+        GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
+        graphicsDevice = ge.getDefaultScreenDevice();
+        
+        pressedKeys = new HashSet<>();
         initKeyMappings();
-        keyInputManager = new KeyInputManager();
         
         gamePanel = new GamePanel(this);
         add(gamePanel, BorderLayout.CENTER);
@@ -31,10 +40,7 @@ public class MortalKombatGame extends JFrame {
         setSize(originalSize);
         setLocationRelativeTo(null);
         
-        keyInputManager.setGame(this);
-        keyInputManager.setGamePanel(gamePanel);
-        
-        addKeyListener(keyInputManager);
+        setupKeyBindings();
         setFocusable(true);
         setFocusTraversalKeysEnabled(false);
     }
@@ -61,37 +67,101 @@ public class MortalKombatGame extends JFrame {
         player2KeyMap.put(KeyEvent.VK_NUMPAD0, "special");
     }
     
-    public void toggleFullScreen() {
-        GraphicsDevice gd = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice();
+    private void setupKeyBindings() {
+        InputMap inputMap = gamePanel.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+        ActionMap actionMap = gamePanel.getActionMap();
         
-        if (!gd.isFullScreenSupported()) {
+        Set<Integer> allKeys = new HashSet<>();
+        allKeys.addAll(player1KeyMap.keySet());
+        allKeys.addAll(player2KeyMap.keySet());
+        allKeys.add(KeyEvent.VK_F11);
+        allKeys.add(KeyEvent.VK_F1);
+        allKeys.add(KeyEvent.VK_R);
+        allKeys.add(KeyEvent.VK_SPACE);
+        allKeys.add(KeyEvent.VK_ENTER);
+        
+        for (Integer keyCode : allKeys) {
+            String keyName = "pressed_" + keyCode;
+            String keyNameRelease = "released_" + keyCode;
+            
+            inputMap.put(KeyStroke.getKeyStroke(keyCode, 0, false), keyName);
+            inputMap.put(KeyStroke.getKeyStroke(keyCode, 0, true), keyNameRelease);
+            
+            actionMap.put(keyName, new AbstractAction() {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    handleKeyPress(keyCode);
+                }
+            });
+            
+            actionMap.put(keyNameRelease, new AbstractAction() {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    handleKeyRelease(keyCode);
+                }
+            });
+        }
+    }
+    
+    private void handleKeyPress(int keyCode) {
+        pressedKeys.add(keyCode);
+        
+        if (showStartScreen) {
+            if (keyCode == KeyEvent.VK_SPACE || keyCode == KeyEvent.VK_ENTER) {
+                startGameFromStartScreen();
+                return;
+            }
+        }
+        
+        if (keyCode == KeyEvent.VK_F11) {
+            toggleFullScreen();
+        }
+        
+        if (keyCode == KeyEvent.VK_F1) {
+            showKeyMappingDialog();
+        }
+        
+        if (keyCode == KeyEvent.VK_R) {
+            if (gamePanel != null) {
+                gamePanel.resetGameAction();
+            }
+        }
+    }
+    
+    private void handleKeyRelease(int keyCode) {
+        pressedKeys.remove(keyCode);
+    }
+    
+    private void startGameFromStartScreen() {
+        showStartScreen = false;
+        gamePanel.setShowStartScreen(false);
+        gamePanel.startGame();
+    }
+    
+    public void toggleFullScreen() {
+        if (!graphicsDevice.isFullScreenSupported()) {
             return;
         }
         
-        originalSize = getSize();
-        originalLocation = getLocation();
-        
-        dispose();
-        
         if (isFullScreen) {
+            graphicsDevice.setFullScreenWindow(null);
+            dispose();
             setUndecorated(false);
+            setSize(originalSize);
+            setLocation(originalLocation);
+            setVisible(true);
             isFullScreen = false;
         } else {
+            originalSize = getSize();
+            originalLocation = getLocation();
+            dispose();
             setUndecorated(true);
+            setVisible(true);
+            graphicsDevice.setFullScreenWindow(this);
             isFullScreen = true;
         }
         
-        setVisible(true);
-        
-        if (isFullScreen) {
-            gd.setFullScreenWindow(this);
-        } else {
-            gd.setFullScreenWindow(null);
-            setSize(originalSize);
-            setLocation(originalLocation);
-        }
-        
-        requestFocus();
+        gamePanel.requestFocusInWindow();
         revalidate();
         repaint();
     }
@@ -101,7 +171,7 @@ public class MortalKombatGame extends JFrame {
         
         for (Map.Entry<Integer, String> entry : keyMap.entrySet()) {
             if (entry.getValue().equals(action)) {
-                return keyInputManager.isKeyPressed(entry.getKey());
+                return pressedKeys.contains(entry.getKey());
             }
         }
         return false;
@@ -124,9 +194,58 @@ public class MortalKombatGame extends JFrame {
         return mapping;
     }
     
+    private void showKeyMappingDialog() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("=== 当前键位映射 ===\n\n");
+        
+        sb.append("玩家1键位:\n");
+        Map<String, Integer> p1Mapping = getPlayerKeyMapping("player1");
+        for (Map.Entry<String, Integer> entry : p1Mapping.entrySet()) {
+            String keyName = KeyEvent.getKeyText(entry.getValue());
+            sb.append("  ").append(entry.getKey()).append(": ").append(keyName).append("\n");
+        }
+        
+        sb.append("\n玩家2键位:\n");
+        Map<String, Integer> p2Mapping = getPlayerKeyMapping("player2");
+        for (Map.Entry<String, Integer> entry : p2Mapping.entrySet()) {
+            String keyName = KeyEvent.getKeyText(entry.getValue());
+            sb.append("  ").append(entry.getKey()).append(": ").append(keyName).append("\n");
+        }
+        
+        sb.append("\n=== 功能键 ===\n");
+        sb.append("F11: 切换全屏\n");
+        sb.append("R: 重置游戏\n");
+        sb.append("F1: 显示键位帮助\n");
+        sb.append("空格/回车: 开始游戏\n");
+        
+        UIManager.put("OptionPane.messageFont", new Font("微软雅黑", Font.PLAIN, 12));
+        UIManager.put("OptionPane.buttonFont", new Font("微软雅黑", Font.PLAIN, 12));
+        
+        JOptionPane.showMessageDialog(
+            this,
+            sb.toString(),
+            "键位设置",
+            JOptionPane.INFORMATION_MESSAGE
+        );
+    }
+    
+    public boolean isShowStartScreen() {
+        return showStartScreen;
+    }
+    
     public static void main(String[] args) {
         try {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+            
+            Font chineseFont = new Font("微软雅黑", Font.PLAIN, 12);
+            UIManager.put("Label.font", chineseFont);
+            UIManager.put("Button.font", chineseFont);
+            UIManager.put("TextField.font", chineseFont);
+            UIManager.put("TextArea.font", chineseFont);
+            UIManager.put("OptionPane.messageFont", chineseFont);
+            UIManager.put("OptionPane.buttonFont", chineseFont);
+            UIManager.put("Panel.font", chineseFont);
+            
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -134,7 +253,7 @@ public class MortalKombatGame extends JFrame {
         SwingUtilities.invokeLater(() -> {
             MortalKombatGame game = new MortalKombatGame();
             game.setVisible(true);
-            game.gamePanel.startGame();
+            game.gamePanel.setShowStartScreen(true);
         });
     }
 }

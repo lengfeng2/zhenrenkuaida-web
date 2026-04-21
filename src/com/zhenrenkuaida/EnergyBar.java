@@ -17,24 +17,30 @@ public class EnergyBar {
     private Color energyFullColor;
     
     private boolean isPlayer1;
+    private Font chineseFont;
     
-    public EnergyBar(int x, int y, int width, int height) {
+    public EnergyBar(int x, int y, int width, int height, boolean isPlayer1) {
         this.x = x;
         this.y = y;
         this.width = width;
         this.height = height;
+        this.isPlayer1 = isPlayer1;
         
         this.maxEnergy = 100;
         this.currentEnergy = 0;
         this.isFull = false;
         this.pulsePhase = 0;
         
+        try {
+            chineseFont = new Font("微软雅黑", Font.BOLD, 10);
+        } catch (Exception e) {
+            chineseFont = new Font("Dialog", Font.BOLD, 10);
+        }
+        
         this.backgroundColor = new Color(30, 30, 30, 180);
         this.borderColor = new Color(150, 150, 150);
         this.energyColor = new Color(255, 200, 0);
         this.energyFullColor = new Color(255, 150, 0);
-        
-        this.isPlayer1 = x < 500;
     }
     
     public void setEnergy(int energy) {
@@ -149,7 +155,7 @@ public class EnergyBar {
         g2d.drawString(energyText, textX, textY);
         
         if (isFull) {
-            g2d.setFont(new Font("Arial", Font.BOLD, 9));
+            g2d.setFont(chineseFont);
             fm = g2d.getFontMetrics();
             String readyText = "必杀就绪!";
             int readyX = isPlayer1 ? x + 8 : x + width - fm.stringWidth(readyText) - 8;

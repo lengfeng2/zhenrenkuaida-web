@@ -18,20 +18,25 @@ public class HealthBar {
     private Color healthCriticalColor;
     
     private float damageFlash;
-    private int lastHealth;
     
-    public HealthBar(String playerName, int x, int y, int width, int height) {
+    private Font chineseFont;
+    
+    public HealthBar(String playerName, int x, int y, int width, int height, boolean isPlayer1) {
         this.playerName = playerName;
         this.x = x;
         this.y = y;
         this.width = width;
         this.height = height;
+        this.isPlayer1 = isPlayer1;
         
         this.maxHealth = 100;
         this.currentHealth = maxHealth;
-        this.lastHealth = currentHealth;
         
-        this.isPlayer1 = "Player 1".equals(playerName);
+        try {
+            chineseFont = new Font("微软雅黑", Font.BOLD, 14);
+        } catch (Exception e) {
+            chineseFont = new Font("Dialog", Font.BOLD, 14);
+        }
         
         this.backgroundColor = new Color(40, 40, 40, 200);
         this.borderColor = new Color(200, 200, 200);
@@ -66,7 +71,6 @@ public class HealthBar {
     
     public void reset() {
         currentHealth = maxHealth;
-        lastHealth = maxHealth;
         damageFlash = 0;
     }
     
@@ -97,8 +101,9 @@ public class HealthBar {
             }
             
             if (damageFlash > 0) {
+                int red = Math.min(255, currentHealthColor.getRed() + (int) (damageFlash * 100));
                 currentHealthColor = new Color(
-                    Math.min(255, currentHealthColor.getRed() + (int) (damageFlash * 100)),
+                    red,
                     currentHealthColor.getGreen(),
                     currentHealthColor.getBlue(),
                     currentHealthColor.getAlpha()
@@ -161,7 +166,7 @@ public class HealthBar {
         g2d.setColor(Color.WHITE);
         g2d.drawString(healthText, textX, textY);
         
-        g2d.setFont(new Font("Arial", Font.BOLD, 14));
+        g2d.setFont(chineseFont);
         fm = g2d.getFontMetrics();
         int nameX = isPlayer1 ? x + 10 : x + width - fm.stringWidth(playerName) - 10;
         int nameY = y - 8;
